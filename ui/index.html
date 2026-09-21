@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>New Comex</title>
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <a class="brand" href="#/dashboard">
+        <div class="mark">NC</div>
+        <div>
+          <strong>New Comex</strong>
+          <span>Operação marítima</span>
+        </div>
+      </a>
+      <nav class="nav" id="nav"></nav>
+      <footer>V1 · uso local</footer>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="global-search" type="search" placeholder="Buscar processo, HBL, MBL, booking, container, cliente, navio ou voyage" autocomplete="off" />
+          <div id="search-results" class="search-results hidden"></div>
+        </div>
+        <button class="btn primary" id="new-process" type="button">Novo processo</button>
+      </header>
+      <main id="main"></main>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toasts" class="toast-root"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
