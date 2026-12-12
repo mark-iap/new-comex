@@ -1,146 +1,93 @@
 # New Comex
 
-Programa desktop para a operação de um agente de carga / NVOCC. A unidade do sistema é o **processo** marítimo: HBL, MBL, booking, navio, voyage, container, cliente, datas, frete prepaid/collect, documentos, pendências e status.
+**English summary.** Portfolio project for junior roles in Python, data, automation and AI. New Comex is a local desktop app for a freight forwarder / NVOCC: one maritime file holds the house and master B/L, booking, vessel and voyage, containers, prepaid or collect freight, documents and pending items. The sample data is fictional. Built with help from Cursor; the trade-domain rules are Marcelio de Freitas's. MIT license.
 
-A V1 responde, na mesma tela, o que o operador precisa saber ao abrir um processo: qual é o processo, qual o HBL/MBL, que navio e voyage, qual o container, quando chega, se o frete é prepaid ou collect, o que está pendente e onde estão os documentos.
+Programa de portfólio para uma vaga júnior em Python, dados, automação ou IA. O caso vem da mesa de um agente de carga: o processo marítimo precisa estar inteiro numa tela, e a planilha que chega do operacional não pode gravar nada antes de alguém ver o que vai mudar.
 
-## Instalação
+![Operação do New Comex com a demonstração fictícia: totais, próximas chegadas e pendências](docs/dashboard.png)
 
-Requisitos: Python 3.11 ou superior e, no Windows, o WebView2 (já presente no Windows 10/11 atualizado). Não é necessária internet depois que as dependências estão instaladas.
+## O problema
 
-No PowerShell, na pasta do projeto:
+Num NVOCC, o processo junta o que o operador pergunta ao abrir a pasta: qual é o HBL, qual é o MBL, que navio e voyage, qual container, quando chega, se o frete é prepaid ou collect, o que está pendente e onde está o documento. Isso hoje vive em planilha, e-mail e pasta de arquivo. Dá para operar, mas não dá para achar, e uma linha errada na planilha atualiza o processo sem avisar.
 
-```powershell
+O New Comex guarda esse processo num SQLite local e trata a planilha como uma prévia: a tela mostra o que seria criado, atualizado ou rejeitado, e só grava no botão Importar.
+
+## O que o projeto faz
+
+- Valida o número do container no padrão ISO 6346 (4 letras, 7 números e dígito verificador).
+- Valida CNPJ, com os dois dígitos, e recusa sequência repetida.
+- Importa XLSX e CSV (vírgula ou ponto e vírgula, UTF-8 ou Windows-1252) e exporta nos dois formatos. A pré-visualização acontece antes de gravar.
+- Busca por processo, HBL, MBL, booking, container, cliente, navio ou voyage.
+- Mantém a demonstração separada do dado real. Limpar a demo apaga só o que tem origem `demo`. Importação fica como `import`, e o que o operador cadastrou fica como `user`.
+
+A amostra sai de `src/newcomex/seed.py`. Clientes, BLs e navios são fictícios. O banco `data/comex.db` não vai para o Git.
+
+![Processo da demonstração: HBL, MBL, navio, voyage, frete prepaid e containers](docs/processo.png)
+
+## Arquitetura
+
+A interface é HTML, CSS e JavaScript. Ela fala com uma API FastAPI na própria máquina. A janela, no Windows, é o pywebview com WebView2. Sem o componente gráfico, o mesmo endereço abre no navegador (`--server-only`). O servidor escuta só em `127.0.0.1`.
+
+```mermaid
+flowchart LR
+  U[HTML local] --> A[FastAPI]
+  A --> R[Regras]
+  R --> Q[(SQLite)]
+  P[Planilha XLSX/CSV] --> I[Prévia]
+  I --> A
+  Q --> X[Exportação]
+  W[pywebview] --> U
+```
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `api.py` | Rotas locais: processo, busca, importação, exportação, demo |
+| `processes.py` | Processo, status, histórico e duplicação |
+| `voyages.py` | Navio, voyage, POL, POD e datas compartilhadas |
+| `containers.py` | Container ligado ao processo |
+| `validate.py` | ISO 6346, CNPJ, data, moeda e frete |
+| `importer.py` | Cabeçalho, agrupamento, prévia e gravação |
+| `exporter.py` | CSV com `;` e BOM, e XLSX, respeitando o filtro |
+| `seed.py` | Demonstração fictícia, marcada como `demo` |
+| `desktop.py` | Porta local e janela. Não entra nos testes |
+| `ui/` | Telas de operação, processo, lista e importação |
+
+O manual da mesa, com status, colunas da planilha, limitações e build, está em [docs/manual.md](docs/manual.md).
+
+## Como instalar e rodar
+
+Precisa de Python 3.11 ou mais novo. No Windows, a janela usa o WebView2, que já vem no Windows 10/11 atualizado.
+
+```bash
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
+source .venv/bin/activate
+pip install -r requirements.txt
+export PYTHONPATH=src
+python -m newcomex --seed
+python -m newcomex --server-only
 ```
 
-Ou apenas:
+No Windows, o ambiente virtual é ativado com `.venv\Scripts\activate`, e o atalho `.\run.ps1` cria o ambiente, instala as dependências e abre a janela. `PYTHONPATH` no PowerShell é `$env:PYTHONPATH = "src"`.
 
-```powershell
-.\run.ps1
-```
+`--seed` carrega a demonstração e encerra. `--server-only` sobe a interface em [http://127.0.0.1:8756](http://127.0.0.1:8756), ou na próxima porta livre, e o uvicorn mostra o endereço. Sem argumentos, o programa tenta a janela. A demo também pode ser carregada em Configurações, e removida de lá sem levar o restante da base.
 
-O script cria o ambiente virtual na primeira execução e abre o programa.
-
-## Execução
-
-```powershell
-$env:PYTHONPATH = "src"
-.\.venv\Scripts\python -m newcomex
-```
-
-Atalhos:
-
-```powershell
-.\.venv\Scripts\python -m newcomex --server-only
-.\.venv\Scripts\python -m newcomex --seed
-.\.venv\Scripts\python -m newcomex --data D:\comex-dados
-```
-
-- Sem argumentos, abre a janela desktop.
-- `--server-only` sobe a interface em `http://127.0.0.1:8756` (ou na próxima porta livre) para uso no navegador desta máquina.
-- `--seed` carrega os dados de demonstração e encerra.
-- `--data` define a pasta onde ficam o banco e os arquivos.
-
-O servidor escuta apenas em `127.0.0.1`. As funções básicas não chamam rede.
-
-A janela usa pywebview (WebView2). Se o componente gráfico não abrir, o programa tenta o Edge ou o Chrome em modo aplicativo, na mesma URL local.
-
-## Estrutura do projeto
-
-```text
-src/newcomex/     API, regras, banco, importação e janela
-ui/               interface (HTML, CSS e JavaScript)
-tests/            testes de fluxo, validação, busca e importação
-data/             criado na execução; não vai para o Git
-```
-
-Pastas de runtime:
-
-```text
-data/
-  comex.db
-  processes/
-    PROC-2026-0001/
-      documents/
-```
-
-## Banco
-
-SQLite, arquivo `data/comex.db`, com estas tabelas:
-
-- `clients`
-- `voyages`
-- `processes`
-- `containers`
-- `documents`
-- `pending_items`
-- `process_history`
-- `counters` (sequência anual do código `PROC-AAAA-0001`)
-
-O processo guarda um HBL e um MBL. Vários processos podem apontar para a mesma viagem (navio + voyage + POL + POD). Containers, documentos, pendências e histórico pertencem ao processo.
-
-Status do processo: Rascunho, Reservado, Embarcado, Em trânsito, Chegou, Liberado, Entregue, Encerrado. A troca é manual.
-
-Status do container: Reservado, Carregado, No mar, Chegou, Liberado, Entregue.
-
-O número do container é validado no padrão ISO 6346 (4 letras, 7 números e dígito verificador). HBL e MBL já preenchidos só mudam depois de uma confirmação explícita. Alterar uma viagem ligada a mais de um processo também pede confirmação, porque a data vale para todos.
-
-Datas são gravadas como `AAAA-MM-DD`. O frete é gravado em centavos.
-
-Registros criados pela demonstração ficam com origem `demo` e podem ser apagados sem levar os cadastros feitos pelo operador. A importação marca origem `import`. O restante fica como `user`.
-
-## Importação e exportação
-
-Na lista de processos:
-
-- **Importar** lê XLSX ou CSV (vírgula ou ponto e vírgula, UTF-8 ou Windows-1252).
-- A primeira linha é o cabeçalho. O modelo em branco sai pelo botão **Baixar modelo**.
-- Colunas reconhecidas: Processo, Cliente, HBL, MBL, Booking, Navio, Voyage, POL, POD, ETD, ETA, ATD, ATA, Container, Freight, Moeda, Valor, Status, Tipo, Responsável e Carrier.
-- A pré-visualização mostra o que será criado, atualizado ou rejeitado. Nada é gravado antes do botão **Importar**.
-- Linhas com o mesmo código de processo se juntam e somam containers.
-- Um código vazio cria um processo novo. Um código existente atualiza só as colunas preenchidas e não apaga container que não veio na planilha.
-- Viagem já existente é reaproveitada. Data que já estava preenchida não é sobrescrita pela planilha.
-- **Exportar CSV** usa `;` e UTF-8 com BOM, para o Excel em português. **Exportar XLSX** usa as mesmas colunas. Os dois respeitam o filtro e a pesquisa da lista.
+`--data` escolhe a pasta do banco e dos documentos. O padrão é `data/` na raiz do projeto.
 
 ## Testes
 
-```powershell
-$env:PYTHONPATH = "src"
-.\.venv\Scripts\python -m pytest
+```bash
+pip install -e ".[dev]"
+pytest
 ```
 
-Os testes cobrem o fluxo operacional (cliente, viagem, processo, HBL/MBL, container, documento, pendência, status, busca, exportação, encerramento e duplicação), a confirmação de alteração de HBL/MBL, a viagem compartilhada, a separação entre demo e dado real, a importação com pré-visualização e uma busca em 1.500 processos.
+O workflow em `.github/workflows/tests.yml` roda a mesma suíte no GitHub Actions, em Ubuntu, com Python 3.12. Essa instalação não inclui o pywebview: nenhum teste abre janela nem depende de WebView2. A suíte cobre o fluxo do processo, a confirmação de HBL/MBL, a viagem compartilhada, a separação entre demo e dado real, a busca e as regras da importação (container inválido, linhas do mesmo processo, conflito, atualização que não apaga data nem container, cabeçalho em Windows-1252).
 
-## Build desktop
+`requirements.txt` continua instalando o pywebview, porque é o caminho da janela no Windows. Quem for empacotar só o núcleo pode usar `pip install -e ".[desktop]"` quando quiser a janela, e `.[dev]` para os testes.
 
-Com as dependências instaladas:
+## Como foi feito
 
-```powershell
-.\.venv\Scripts\python -m pip install pyinstaller
-.\.venv\Scripts\pyinstaller --noconfirm --windowed --name "New Comex" --paths src --add-data "ui;ui" src\newcomex\__main__.py
-```
+O código foi escrito com ajuda de IA, no Cursor. Marcelio de Freitas trouxe o domínio: o que o operador precisa ver no processo, o que a planilha pode atualizar, e o que a demonstração não pode apagar junto com o dado real. A ferramenta acelerou a implementação. O critério de comex é dele.
 
-O executável sai em `dist\New Comex\`. A pasta `data` é criada ao lado dele na primeira execução. O computador de destino precisa do WebView2.
+## Licença
 
-Foi escolhida uma janela WebView2 com o backend Python no mesmo processo, em vez de Tauri ou Electron. O Tauri está disponível na máquina, mas empacotar o Python como sidecar deixaria a V1 mais pesada sem mudar o que o operador faz. Electron seria um navegador inteiro a mais. A interface e a API continuam locais e podem ser envolvidas por outro shell depois.
-
-## Limitações conhecidas
-
-- Um HBL e um MBL por processo. Não há consolidação de vários houses no mesmo master.
-- Não há módulo financeiro, emissão fiscal, contabilidade nem ERP.
-- Não há rastreio automático de navio, integração com terminal, Receita Federal ou outras APIs.
-- Não há usuários, senha nem permissão. Quem abre o programa vê toda a base local.
-- Documento é arquivo guardado e aberto no programa padrão. Não há OCR nem leitura do conteúdo.
-- A exportação de uma vez vai até 10.000 processos do filtro atual.
-- A lista de clientes e de viagens no formulário carrega até 200 registros; a pesquisa global continua achando o processo pelos nomes.
-
-## Próximos passos
-
-- Vários HBLs ligados ao mesmo MBL, sem mudar o identificador do processo.
-- Consolidação e desconsolidação.
-- Mais de um responsável com login simples, se a operação passar de uma mesa.
-- Alertas de ETA e de pendência vencida na própria máquina.
-- Sincronizar, se fizer sentido, o status do container com o status do processo.
-- Empacotar o mesmo backend num shell Tauri quando a distribuição pedir um instalador sem Python aparente.
+[MIT](LICENSE). Copyright (c) 2026 Marcelio de Freitas. A demonstração é fictícia.

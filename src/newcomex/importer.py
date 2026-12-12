@@ -104,9 +104,9 @@ TEMPLATE_HEADERS = [
 
 
 def _header_key(value) -> str:
-    text = fold(value or "")
-    text = text.replace("º", " ").replace("°", " ")
-    return re.sub(r"[^a-z0-9]+", " ", text).strip()
+    # º/° saem antes do fold: NFKD transforma "Nº" em "No" e o cabeçalho deixa de casar.
+    text = str(value or "").replace("º", " ").replace("°", " ")
+    return re.sub(r"[^a-z0-9]+", " ", fold(text)).strip()
 
 
 def _decode_csv(content: bytes) -> str:
